@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -83,7 +82,7 @@ void main() {
           onChanged: () {},
           replyWith: (s, msgs, [optIn = false]) =>
               AiClient(s, post: client.post)
-                  .reply(msgs, geminiOptIn: optIn ?? false),
+                  .reply(msgs, geminiOptIn: optIn),
         )),
     );
     await tester.pump();
@@ -112,11 +111,11 @@ void main() {
               [Attachment('a.png', 'image/png', Uint8List.fromList([1, 2, 3]))],
           replyWith: (s, msgs, [optIn = false]) =>
               AiClient(s, post: client.post)
-                  .reply(msgs, geminiOptIn: optIn ?? false),
+                  .reply(msgs, geminiOptIn: optIn),
         )),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 90));
     }
@@ -130,11 +129,8 @@ void main() {
       find.byType(AlertDialog),
       matchesGoldenFile('goldens/optin_dialog.png'),
     );
-  }, skip: !const bool.fromEnvironment('RUN_LUMI_VISUAL_PROOFS')
-      ? 'set RUN_LUMI_VISUAL_PROOFS=true and use --update-goldens after visual copy changes'
-      : kProxyUrl.isEmpty || kProxyCode.isEmpty
-      ? 'requires --dart-define=PROXY_URL=<relay URL> and --dart-define=PROXY_CODE=<test code>'
-      : !File('/tmp/NotoNaskh.ttf').existsSync()
-      ? 'requires /tmp/NotoNaskh.ttf for Arabic golden captures'
-      : false);
+  }, skip: !const bool.fromEnvironment('RUN_LUMI_VISUAL_PROOFS') ||
+      kProxyUrl.isEmpty ||
+      kProxyCode.isEmpty ||
+      !File('/tmp/NotoNaskh.ttf').existsSync());
 }

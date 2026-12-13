@@ -83,8 +83,10 @@ void main() {
       Msg(true, 'follow-up without an attachment'),
     ]);
     final contents = body['contents'] as List<Map<String, dynamic>>;
-    expect(contents[0]['parts'].any((part) => part.containsKey('inline_data')), false);
-    expect(contents[2]['parts'].any((part) => part.containsKey('inline_data')), false);
+    final firstParts = (contents[0]['parts'] as List).cast<Map<String, dynamic>>();
+    final lastParts = (contents[2]['parts'] as List).cast<Map<String, dynamic>>();
+    expect(firstParts.any((part) => part.containsKey('inline_data')), false);
+    expect(lastParts.any((part) => part.containsKey('inline_data')), false);
   });
 
   test('request body is bounded to the most recent turns', () {

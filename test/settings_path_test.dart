@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lumiai/ai.dart';
 import 'support/fake_secret_store.dart';
-import 'package:lumiai/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,15 +40,12 @@ void main() {
 
   test('direct request sends the key only to the configured host', () async {
     final seen = <String, String>{};
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((req) async {
-      req.headers.forEach((n, v) => seen[n] = v.join(','));
-      final body = await utf8.decoder.bind(req).join();
-      seen['body'] = body;
-      req.response
-        ..headers.contentType = ContentType.json
-        ..write(jsonEncode({
+    final client = MockClient((req) async {
+      seen['url'] = req.url.toString();
+      req.headers.forEach((name, value) => seen[name] = value);
+      seen['body'] = req.body;
+      return http.Response(
+        jsonEncode({
           'candidates': [
             {
               'content': {
@@ -58,15 +55,18 @@ void main() {
               }
             }
           ]
-        }))
-        ..close();
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
     });
     final s = Settings(
-      baseUrl: 'http://127.0.0.1:${server.port}/v1beta',
+      baseUrl: 'https://api.example.test/v1beta',
       apiKey: 'dummy-fixture-key',
     );
-    final out = await AiClient(s).reply([Msg(true, 'hi')]);
+    final out = await AiClient(s, post: client.post).reply([Msg(true, 'hi')]);
     expect(out, 'fixture reply');
+    expect(seen['url'], startsWith('https://api.example.test/v1beta/models/'));
     expect(seen['x-goog-api-key'], 'dummy-fixture-key');
     expect(seen['authorization'], isNull);
     expect(seen['body']!.contains('dummy-fixture-key'), false);

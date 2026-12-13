@@ -95,13 +95,13 @@ void main() {
               onChanged: () {},
               pickAttachments: () async =>
                   [Attachment('a.png', 'image/png', Uint8List.fromList([1, 2, 3]))],
-              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn ?? false),
+              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.tap(find.byIcon(Icons.add_rounded).last);
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 90));
         }
@@ -146,12 +146,12 @@ void main() {
               ],
               replyWith: (s, msgs, [optIn = false]) =>
                   AiClient(s, post: client.post)
-                      .reply(msgs, geminiOptIn: optIn ?? false),
+                      .reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
         await tester.pump();
-        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.tap(find.byIcon(Icons.add_rounded).last);
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 90));
         }
@@ -182,13 +182,13 @@ void main() {
               onChanged: () {},
               pickAttachments: () async =>
                   [Attachment('a.png', 'image/png', Uint8List.fromList([1]))],
-              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn ?? false),
+              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.tap(find.byIcon(Icons.add_rounded).last);
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 90));
         }
@@ -220,7 +220,7 @@ void main() {
             home: ChatPage(
               s: s,
               onChanged: () {},
-              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn ?? false),
+              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
@@ -260,7 +260,7 @@ void main() {
             home: ChatPage(
               s: s,
               onChanged: () {},
-              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn ?? false),
+              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
@@ -300,7 +300,7 @@ void main() {
             home: ChatPage(
               s: s,
               onChanged: () {},
-              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn ?? false),
+              replyWith: (s, msgs, [optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn),
             ),
           ),
         );
@@ -320,8 +320,6 @@ void main() {
         expect(field.controller!.text, 'رسالة محفوظة');
       });
     },
-    skip: kProxyUrl.isEmpty || kProxyCode.isEmpty
-        ? 'requires --dart-define=PROXY_URL=<relay URL> and --dart-define=PROXY_CODE=<test code>'
-        : false,
+    skip: kProxyUrl.isEmpty || kProxyCode.isEmpty,
   );
 }

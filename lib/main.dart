@@ -1328,8 +1328,8 @@ class _ChatPageState extends State<ChatPage> {
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white.withValues(alpha: .24)),
               boxShadow: const [
-                BoxShadow(color: const Color(0x99000000), blurRadius: 22),
-                BoxShadow(color: const Color(0x5548BFFF), blurRadius: 18),
+                BoxShadow(color: Color(0x99000000), blurRadius: 22),
+                BoxShadow(color: Color(0x5548BFFF), blurRadius: 18),
               ],
             ),
             child: Stack(
@@ -1703,50 +1703,6 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Widget _panelContextHeader(IconData icon, String title, String? subtitle) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xAA1B3A58),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white24),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: kAccent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: const Color(0xFFB4C6DA),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _panelRow({
     required Widget leading,
     required String label,
@@ -1837,7 +1793,7 @@ class _ChatPageState extends State<ChatPage> {
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       child: SizedBox(
         key: const ValueKey('lumi-pinned-header'),
-        height: 112,
+        height: 120,
         child: Stack(
           alignment: Alignment.topCenter,
           children: [
@@ -2026,7 +1982,9 @@ class _ChatPageState extends State<ChatPage> {
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
         child: _workspaceSheet(sheetContext, objective),
       ),
-    ).whenComplete(objective.dispose);
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) => objective.dispose());
+    });
   }
 
   Widget _workspaceActivity(int currentStage) {
@@ -2179,8 +2137,16 @@ class _ChatPageState extends State<ChatPage> {
                   const Icon(Icons.account_tree_outlined, size: 17, color: Color(0xFF72CEFF)),
                   const SizedBox(width: 8),
                   Text(t['context']!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB9D2EA))),
-                  const Spacer(),
-                  Text('${msgs.length} ${t['messagesCount']}  •  ${pending.length + msgs.fold<int>(0, (sum, m) => sum + m.files.length)} ${t['filesCount']}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF8FA9C2))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${msgs.length} ${t['messagesCount']}  •  ${pending.length + msgs.fold<int>(0, (sum, m) => sum + m.files.length)} ${t['filesCount']}',
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF8FA9C2)),
+                    ),
+                  ),
                 ]),
               ),
               const SizedBox(height: 10),
@@ -2285,20 +2251,6 @@ class _ChatPageState extends State<ChatPage> {
       arabic: widget.s.lang == 'ar',
       showLabel: showLabel,
       clip: _motionClip(composing),
-    ),
-  );
-
-  Widget _lumi(double size) => ValueListenableBuilder<bool>(
-    valueListenable: _lumiComposing,
-    builder: (_, composing, _) => Lumi(
-      size: size,
-      phase: busy
-          ? LumiPhase.thinking
-          : _lumiReply != null && msgs.contains(_lumiReply)
-          ? LumiPhase.writing
-          : composing
-          ? LumiPhase.attentive
-          : LumiPhase.idle,
     ),
   );
 

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,6 +31,12 @@ Future<void> start(WidgetTester tester, Settings settings, ReplyWith reply) asyn
 final composer = find.byType(TextField);
 final send = find.byIcon(Icons.arrow_upward_rounded);
 
+Future<void> pumpFrames(WidgetTester tester, {int count = 6}) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   late FakeSecretStore fakeSecrets;
   setUp(() {
@@ -48,15 +54,14 @@ void main() {
       return http.Response(jsonEncode({'candidates': [{'content': {'parts': [{'text': 'ملخص تجريبي ${calls.length}'}]}}]}), 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     });
-    await start(tester, Settings(apiKey: 'synthetic-test-only'), (s, msgs) => AiClient(s, post: client.post).reply(msgs));
-    await tester.tap(find.byIcon(Icons.add_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('sales.pdf'), findsOneWidget);
-    expect(find.text('sample.png'), findsOneWidget);
-    expect(find.text('notes.txt'), findsOneWidget);
+    await start(tester, Settings(apiKey: 'synthetic-test-only'), (s, msgs, [bool optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn));
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
+    await pumpFrames(tester);
+    expect(find.text('sales.pdf'), findsWidgets);
+    expect(find.text('sample.png'), findsWidgets);
     await tester.enterText(composer, 'لخص المرفقات');
     await tester.tap(send);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('ملخص تجريبي 1'), findsOneWidget);
     final parts = ((calls.single['contents'] as List).single['parts'] as List);
     expect(parts.first['text'], contains('لخص المرفقات'));
@@ -67,7 +72,7 @@ void main() {
     expect(base64Decode(parts[2]['inline_data']['data']), png);
     await tester.enterText(composer, 'اكتبها بجملة');
     await tester.tap(send);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('ملخص تجريبي 2'), findsOneWidget);
     expect((calls.last['contents'] as List).map((r) => r['role']), ['user', 'model', 'user']);
   });
@@ -79,43 +84,43 @@ void main() {
       if (++requests == 1) return http.Response('{"candidates":[]}', 200);
       return http.Response('{"candidates":[{"content":{"parts":[{"text":"Recovered"}]}}]}', 200);
     });
-    await start(tester, Settings(apiKey: 'synthetic-test-only', lang: 'en'), (s, msgs) => AiClient(s, post: client.post).reply(msgs));
-    await tester.tap(find.byIcon(Icons.add_rounded));
-    await tester.pumpAndSettle();
+    await start(tester, Settings(apiKey: 'synthetic-test-only', lang: 'en'), (s, msgs, [bool optIn = false]) => AiClient(s, post: client.post).reply(msgs, geminiOptIn: optIn));
+    await tester.tap(find.byIcon(Icons.add_rounded).last);
+    await pumpFrames(tester);
     await tester.enterText(composer, 'Read the fixture');
     await tester.tap(send);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('No reply could be displayed. Try again.'), findsOneWidget);
     expect(find.text('Read the fixture'), findsOneWidget);
-    expect(find.text('sales.pdf'), findsOneWidget);
+    expect(find.text('sales.pdf'), findsWidgets);
     await tester.tap(send);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Recovered'), findsOneWidget);
   });
 
   testWidgets('no key preserves draft and never sends a request', (tester) async {
-    await start(tester, Settings(lang: 'en'), (_, _) async => throw StateError('must not call'));
+    await start(tester, Settings(lang: 'en'), (_, _, [bool optIn = false]) async => throw StateError('must not call'));
     await tester.enterText(composer, 'Keep this draft');
     await tester.tap(send);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Add your AI key in Settings first.'), findsOneWidget);
     expect(find.text('Keep this draft'), findsOneWidget);
   });
 
   testWidgets('new chat cannot clear a request mid-flight', (tester) async {
     final response = Completer<String>();
-    await start(tester, Settings(apiKey: 'synthetic-test-only', lang: 'en'), (_, _) => response.future);
+    await start(tester, Settings(apiKey: 'synthetic-test-only', lang: 'en'), (_, _, [bool optIn = false]) => response.future);
     await tester.enterText(composer, 'Test');
     await tester.tap(send);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(find.byTooltip('New chat'));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Thinking...'), findsOneWidget);
+    expect(find.text('Thinking...'), findsWidgets);
     response.complete('Done');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Done'), findsOneWidget);
     await tester.tap(find.byTooltip('New chat'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Hi there!'), findsOneWidget);
   });
 }

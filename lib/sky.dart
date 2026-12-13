@@ -32,7 +32,7 @@ class _SkyState extends State<Sky> with SingleTickerProviderStateMixin {
         Positioned.fill(
           child: AnimatedBuilder(
             animation: c,
-            builder: (_, __) =>
+            builder: (_, _) =>
                 CustomPaint(painter: _SkyPainter(c.value, widget.height)),
           ),
         ),
