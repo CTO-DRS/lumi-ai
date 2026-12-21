@@ -158,13 +158,22 @@ class AiClient {
       'show scenarios and confidence, and clearly state that predictions are estimates '
       'rather than guarantees. If you are not sure, say so.';
 
+  /// LUMI's identity and standing rules. The cognitive core builds every
+  /// per-mode instruction on top of this text, never in place of it.
+  static const baseSystem = _system;
+
   /// Long conversations are trimmed to the most recent turns so request
   /// size and token cost stay bounded; the live chat keeps the full history.
   static const maxTurns = 24;
 
   /// Native Gemini generateContent body. PDFs, images and text files all go
   /// inline; the OpenAI-compatible endpoint rejects PDF parts, so it is not used.
-  static Map<String, dynamic> buildBody(List<Msg> history) {
+  /// [systemInstruction] replaces the default [baseSystem] text for this one
+  /// request; null or blank keeps the default.
+  static Map<String, dynamic> buildBody(
+    List<Msg> history, {
+    String? systemInstruction,
+  }) {
     final turns = history.length > maxTurns
         ? history.sublist(history.length - maxTurns)
         : history;
@@ -208,7 +217,11 @@ class AiClient {
     return {
       'system_instruction': {
         'parts': [
-          {'text': _system},
+          {
+            'text': systemInstruction == null || systemInstruction.trim().isEmpty
+                ? _system
+                : systemInstruction,
+          },
         ],
       },
       'contents': contents,
@@ -226,8 +239,15 @@ class AiClient {
   /// it is true does the request carry the header that lets the relay route
   /// this one message to a content-retaining provider (Gemini). It is never
   /// persisted and defaults to the privacy-first path.
-  Future<String> reply(List<Msg> history, {bool geminiOptIn = false}) async {
-    final body = buildBody(history);
+  ///
+  /// [systemInstruction] is the cognitive core's per-mode instruction; when
+  /// omitted the request carries the default [baseSystem] exactly as before.
+  Future<String> reply(
+    List<Msg> history, {
+    bool geminiOptIn = false,
+    String? systemInstruction,
+  }) async {
+    final body = buildBody(history, systemInstruction: systemInstruction);
     final base = (s.proxied ? kProxyUrl : s.baseUrl).trim().replaceAll(
       RegExp(r'/+$'),
       '',

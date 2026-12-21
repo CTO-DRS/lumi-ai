@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'ai.dart';
+import 'cognitive/cognitive.dart';
 import 'lumi_motion.dart';
 import 'md.dart';
 import 'sky.dart';
@@ -23,6 +24,10 @@ typedef ReplyWith = Future<String> Function(
 ]);
 typedef PingWith = Future<void> Function(Settings);
 typedef PickAttachments = Future<List<Attachment>> Function();
+
+/// Builds the cognitive core for live replies; tests inject one whose model
+/// call is a fake, production uses [LumiCognitiveCore.forClient].
+typedef CognitiveCoreFor = LumiCognitiveCore Function(Settings);
 
 /// Text-only chat history kept on the device, capped at 80 messages.
 String encodeHistory(List<Msg> msgs) {
@@ -250,6 +255,19 @@ const _ar = {
   'freeOptTitle': 'الخيارات المجانية ممتلئة',
   'freeOptBody': 'خوادم النصوص المجانية ممتلئة الآن. هل أرسل هذه الرسالة عبر Google Gemini لهذه المرة فقط؟ تنطبق نفس تحذيرات الخصوصية: لا ترسل محتوى حساسًا أو سريًا أو شخصيًا.',
   'fileBusy': 'قراءة الملفات متوقفة مؤقتًا لان الحصة المجانية خلصت. رسالتك محفوظة، جرّب لاحقًا أو اسأل بدون ملف.',
+  'modeTip': 'وضع التفكير',
+  'mode_auto': 'تلقائي',
+  'mode_chat': 'محادثة',
+  'mode_learn': 'تعلّم',
+  'mode_research': 'بحث',
+  'mode_analyze': 'تحليل',
+  'mode_logic': 'منطق',
+  'mode_verify': 'تحقق',
+  'mode_engineer': 'هندسة',
+  'mode_invent': 'ابتكار',
+  'mode_strategy': 'استراتيجية',
+  'mode_evolve': 'تطوّر',
+  'mode_omni': 'شامل',
 };
 const _en = {
   'hi': 'Hi there!',
@@ -390,6 +408,19 @@ const _en = {
   'geminiNo': 'Cancel',
   'freeOptTitle': 'Free options are full',
   'freeOptBody': 'The free text providers are full right now. Send this message via Google Gemini for this once? The same privacy warnings apply: do not send sensitive, confidential or personal content.',
+  'modeTip': 'Thinking mode',
+  'mode_auto': 'Auto',
+  'mode_chat': 'Chat',
+  'mode_learn': 'Learn',
+  'mode_research': 'Research',
+  'mode_analyze': 'Analyze',
+  'mode_logic': 'Logic',
+  'mode_verify': 'Verify',
+  'mode_engineer': 'Engineer',
+  'mode_invent': 'Invent',
+  'mode_strategy': 'Strategy',
+  'mode_evolve': 'Evolve',
+  'mode_omni': 'Omni',
 };
 
 class LumiApp extends StatefulWidget {
@@ -481,6 +512,7 @@ class ChatPage extends StatefulWidget {
   final ReplyWith? replyWith;
   final PingWith? pingWith;
   final PickAttachments? pickAttachments;
+  final CognitiveCoreFor? cognitiveCoreFor;
   const ChatPage({
     super.key,
     required this.s,
@@ -488,6 +520,7 @@ class ChatPage extends StatefulWidget {
     this.replyWith,
     this.pingWith,
     this.pickAttachments,
+    this.cognitiveCoreFor,
   });
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -523,6 +556,13 @@ class _ChatPageState extends State<ChatPage> {
   final pending = <Attachment>[];
   bool busy = false;
   bool _sendPending = false;
+
+  /// The thinking mode picked in the composer; [CognitiveMode.auto] lets the
+  /// cognitive core choose per message.
+  CognitiveMode _mode = CognitiveMode.auto;
+
+  /// The mode Auto resolved to for the latest reply, shown beside "Auto".
+  CognitiveMode? _lastAutoMode;
   Msg? _lumiReply;
   Timer? _lumiReplyTimer;
   Timer? _lumiCelebrationTimer;
@@ -951,7 +991,7 @@ class _ChatPageState extends State<ChatPage> {
                               ? 'رد تجريبي محفوظ على الجهاز. هكذا أتحرك حين أكتب، من دون اتصال بالذكاء الاصطناعي.'
                               : 'A preset demo reply stored on this device. This shows how I move while writing, without an AI connection.',
                         )
-                      : AiClient(widget.s).reply(msgs, geminiOptIn: optIn)))
+                      : _cognitiveReply(optIn)))
                   .trim();
           if (out.isEmpty) throw AiException('response');
           if (!mounted) return;
@@ -1035,6 +1075,20 @@ class _ChatPageState extends State<ChatPage> {
     } finally {
       _sendPending = false;
     }
+  }
+
+  /// Live replies go through the cognitive core: it routes the latest
+  /// message to a mode, builds that mode's system instruction on top of
+  /// LUMI's base prompt, and calls the AI client within the call budget.
+  Future<String> _cognitiveReply(bool optIn) async {
+    final coreFor =
+        widget.cognitiveCoreFor ??
+        (s) => LumiCognitiveCore.forClient(AiClient(s));
+    final r = await coreFor(
+      widget.s,
+    ).respond(msgs, mode: _mode, geminiOptIn: optIn);
+    _lastAutoMode = _mode == CognitiveMode.auto ? r.decision.mode : null;
+    return r.text;
   }
 
   /// The one-time Gemini consent dialog, used both when an attachment needs
@@ -2565,6 +2619,7 @@ class _ChatPageState extends State<ChatPage> {
                   icon: const Icon(Icons.add_rounded),
                 ),
               ),
+              Flexible(child: _modeSelector()),
               const Spacer(),
               Tooltip(
                 message: widget.s.lang == 'ar' ? 'إرسال' : 'Send',
@@ -2593,6 +2648,67 @@ class _ChatPageState extends State<ChatPage> {
       ),
     ),
   );
+
+  /// Compact thinking-mode picker in the composer. Auto is the default; any
+  /// other choice is a manual override passed to the cognitive core.
+  Widget _modeSelector() {
+    final auto = _mode == CognitiveMode.auto;
+    final label = auto && _lastAutoMode != null
+        ? '${t['mode_auto']} · ${t['mode_${_lastAutoMode!.name}']}'
+        : t['mode_${_mode.name}']!;
+    return PopupMenuButton<CognitiveMode>(
+      key: const ValueKey('lumi-mode-selector'),
+      tooltip: t['modeTip'],
+      enabled: !busy,
+      initialValue: _mode,
+      color: const Color(0xFF10243A),
+      onSelected: (m) => setState(() {
+        _mode = m;
+        _lastAutoMode = null;
+      }),
+      itemBuilder: (_) => [
+        for (final m in CognitiveMode.values)
+          PopupMenuItem<CognitiveMode>(
+            key: ValueKey('lumi-mode-${m.name}'),
+            value: m,
+            child: Text(
+              t['mode_${m.name}']!,
+              textDirection: _dir,
+              style: const TextStyle(color: Color(0xFFDCEBFA)),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: auto
+              ? Colors.white.withValues(alpha: .06)
+              : const Color(0x33268FE8),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: .18)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.psychology_rounded,
+              size: 16,
+              color: Color(0xFFB9D3EE),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: Color(0xFFDCEBFA)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _openSettings() {
     if (kLumiVisualPreview) {
